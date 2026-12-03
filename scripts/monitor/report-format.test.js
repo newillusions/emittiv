@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
-import { buildMarkdownReport } from './lib/report-format.mjs';
+import { buildMarkdownReport, buildSubject, isUnchanged } from './lib/report-format.mjs';
 
 function gscFixture(overrides = {}) {
 	return {
@@ -141,5 +141,79 @@ describe('buildMarkdownReport', () => {
 		const md = buildMarkdownReport({ gsc: gscFixture(), prevGsc, llm: llmFixture() });
 		// current position 8.3 vs previous 12.0 -> improved (lower is better) -> up arrow
 		expect(md).toContain('▲');
+	});
+});
+
+describe('compact mail body', () => {
+	it('drops zero-impression rows and the term list, keeps a count', () => {
+		const md = buildMarkdownReport(
+			{ gsc: gscFixture(), prevGsc: null, llm: llmFixture() },
+			{ compact: true }
+		);
+		expect(md).toContain('lighting design consultant dubai');
+		expect(md).not.toContain('sensory design studio dubai');
+		expect(md).toContain('1 of 2 tracked terms');
+		expect(md).not.toContain('No impressions yet for');
+	});
+
+	it('shows only named LLM answers and counts the rest', () => {
+		const md = buildMarkdownReport(
+			{ gsc: gscFixture(), prevGsc: null, llm: llmFixture() },
+			{ compact: true }
+		);
+		expect(md).toContain('Emittiv is a well-regarded');
+		expect(md).not.toContain('Who provides show control in the GCC?');
+		expect(md).toContain('1 other answer(s) did not name emittiv');
+	});
+
+	it('the default (attached) report still lists every term', () => {
+		const md = buildMarkdownReport({ gsc: gscFixture(), prevGsc: null, llm: llmFixture() });
+		expect(md).toContain('sensory design studio dubai');
+		expect(md).toContain('Who provides show control in the GCC?');
+	});
+});
+
+describe('buildSubject', () => {
+	it('states clicks and AI mentions', () => {
+		expect(buildSubject({ gsc: gscFixture(), llm: llmFixture() })).toBe(
+			'Website weekly: 15 clicks, 1 AI mention'
+		);
+	});
+	it('names a missing half instead of printing undefined', () => {
+		const gsc = { error: { message: 'x' } };
+		expect(buildSubject({ gsc, llm: null })).toBe(
+			'Website weekly: Search Console unavailable, AI check did not run'
+		);
+	});
+});
+
+describe('isUnchanged', () => {
+	it('is true only when every shown number matches last week', () => {
+		const a = {
+			gsc: gscFixture(),
+			prevGsc: gscFixture(),
+			llm: llmFixture(),
+			prevLlm: llmFixture()
+		};
+		expect(isUnchanged(a)).toBe(true);
+		const moved = gscFixture();
+		moved.windows['7d'].target_terms[0].position = 7.9;
+		expect(isUnchanged({ ...a, gsc: moved })).toBe(false);
+		const more = llmFixture();
+		more.providers.anthropic.mentioned_count = 2;
+		expect(isUnchanged({ ...a, llm: more })).toBe(false);
+	});
+	it('is never true without a previous report or with an error', () => {
+		expect(
+			isUnchanged({ gsc: gscFixture(), prevGsc: null, llm: llmFixture(), prevLlm: llmFixture() })
+		).toBe(false);
+		expect(
+			isUnchanged({
+				gsc: { error: {} },
+				prevGsc: gscFixture(),
+				llm: llmFixture(),
+				prevLlm: llmFixture()
+			})
+		).toBe(false);
 	});
 });

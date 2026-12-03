@@ -18,7 +18,7 @@ function findPrevTerm(prevGsc, term) {
 	return rows.find((r) => r.term === term) ?? null;
 }
 
-function gscSection(gsc, prevGsc) {
+function gscSection(gsc, prevGsc, compact = false) {
 	if (!gsc || gsc.error) {
 		const reason = gsc?.error?.message ?? 'not run';
 		return {
@@ -48,21 +48,28 @@ function gscSection(gsc, prevGsc) {
 	}
 	if (untracked.length) {
 		bullets.push(
-			`**No impressions yet for:** ${untracked.map((t) => `"${t.term}"`).join(', ')} (${untracked.length} of ${w7.target_terms.length} tracked terms).`
+			compact
+				? `**${untracked.length} of ${w7.target_terms.length} tracked terms** had no impressions (full list in the attached report).`
+				: `**No impressions yet for:** ${untracked.map((t) => `"${t.term}"`).join(', ')} (${untracked.length} of ${w7.target_terms.length} tracked terms).`
 		);
 	}
-	const rows = w7.target_terms
+	const shownTerms = compact
+		? w7.target_terms.filter((t) => t.found || t.impressions > 0)
+		: w7.target_terms;
+	const rows = shownTerms
 		.map((t) => {
 			const prev = findPrevTerm(prevGsc, t.term);
 			const d = prev ? delta(t.position ?? 999, prev.position ?? 999) : '';
 			return `| ${t.term} | ${fmtPos(t.position)}${d} | ${t.clicks} | ${t.impressions} |`;
 		})
 		.join('\n');
-	const table = `| Target term | Position (7d) | Clicks (7d) | Impressions (7d) |\n|---|---|---|---|\n${rows}`;
+	const table = rows
+		? `| Target term | Position (7d) | Clicks (7d) | Impressions (7d) |\n|---|---|---|---|\n${rows}`
+		: '_no tracked term had impressions this week_';
 	return { bullets, table };
 }
 
-function llmSection(llm) {
+function llmSection(llm, compact = false) {
 	if (!llm) {
 		return { bullets: ['**LLM appearance check did not run.**'], table: '_no data_' };
 	}
@@ -86,9 +93,14 @@ function llmSection(llm) {
 		);
 	}
 	const rows = [];
+	let notNamed = 0;
 	for (const id of providerIds) {
 		const p = llm.providers[id];
 		for (const r of p.results) {
+			if (compact && !r.error && !r.mentioned) {
+				notNamed += 1;
+				continue;
+			}
 			const status = r.error
 				? `error: ${r.error}`
 				: r.mentioned
@@ -98,9 +110,15 @@ function llmSection(llm) {
 			rows.push(`| ${p.label} | ${r.question} | ${status} | ${snippet} |`);
 		}
 	}
-	const table = rows.length
+	const body = rows.length
 		? `| Provider | Question | Result | Sentence |\n|---|---|---|---|\n${rows.join('\n')}`
-		: '_no provider results (all skipped)_';
+		: notNamed
+			? '_emittiv was not named in any answer this week_'
+			: '_no provider results (all skipped)_';
+	const table =
+		compact && notNamed && rows.length
+			? `${body}\n\n${notNamed} other answer(s) did not name emittiv (full panel in the attached report).`
+			: body;
 	return { bullets, table };
 }
 
@@ -108,9 +126,9 @@ function llmSection(llm) {
  * @param {{gsc: object, prevGsc: object|null, llm: object, targetTermsSource: string, buyerQuestionsSource: string}} data
  * @returns {string} Smart Brevity markdown report body
  */
-export function buildMarkdownReport({ gsc, prevGsc, llm }) {
-	const g = gscSection(gsc, prevGsc);
-	const l = llmSection(llm);
+export function buildMarkdownReport({ gsc, prevGsc, llm }, { compact = false } = {}) {
+	const g = gscSection(gsc, prevGsc, compact);
+	const l = llmSection(llm, compact);
 	const bullets = [...g.bullets, ...l.bullets].slice(0, 5);
 
 	return `# emittiv.com weekly: rank + LLM appearances
@@ -134,4 +152,42 @@ ${l.table}
 ---
 _Generated ${new Date().toISOString()}. Target terms: claude/e-marketing/strategy/positioning.md §4/§6. Buyer questions: recast from the FAQPage JSON-LD shipped in PR #7. Raw data: data/monitor/ (gitignored, not committed)._
 `;
+}
+
+/** Total mentions across providers. */
+export function llmMentionTotal(llm) {
+	return Object.values(llm?.providers ?? {}).reduce((sum, p) => sum + (p.mentioned_count ?? 0), 0);
+}
+
+// Outcome-first subject: `Website weekly: <clicks> clicks, <n> AI mentions` (trailing 7 days).
+// Names the missing half when Search Console or the AI check produced nothing.
+export function buildSubject({ gsc, llm }) {
+	const clicks = gsc && !gsc.error ? gsc.windows?.['7d']?.totals?.clicks : null;
+	const mentions = llm ? llmMentionTotal(llm) : null;
+	const parts = [
+		clicks === null || clicks === undefined
+			? 'Search Console unavailable'
+			: `${clicks} click${clicks === 1 ? '' : 's'}`,
+		mentions === null
+			? 'AI check did not run'
+			: `${mentions} AI mention${mentions === 1 ? '' : 's'}`
+	];
+	return `Website weekly: ${parts.join(', ')}`;
+}
+
+function termSignature(gsc) {
+	const rows = gsc?.windows?.['7d']?.target_terms ?? [];
+	return rows.map((t) => [t.term, t.clicks, t.impressions, t.position ?? null]);
+}
+
+// True when this week matches the previous one on everything the report shows: 7d totals, every tracked term's
+// clicks/impressions/position, and the AI mention count. With a previous report missing or an error on either side
+// it is never "unchanged".
+export function isUnchanged({ gsc, prevGsc, llm, prevLlm }) {
+	if (!gsc || gsc.error || !prevGsc || prevGsc.error || !llm || !prevLlm) return false;
+	const t = gsc.windows?.['7d']?.totals;
+	const pt = prevGsc.windows?.['7d']?.totals;
+	if (!t || !pt || t.clicks !== pt.clicks || t.impressions !== pt.impressions) return false;
+	if (JSON.stringify(termSignature(gsc)) !== JSON.stringify(termSignature(prevGsc))) return false;
+	return llmMentionTotal(llm) === llmMentionTotal(prevLlm);
 }

@@ -3,7 +3,11 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { findPreviousGscReport } from './run-weekly.mjs';
+import {
+	findPreviousGscReport,
+	findPreviousLlmReport,
+	shouldSendUnchanged
+} from './run-weekly.mjs';
 
 let dir;
 
@@ -36,5 +40,18 @@ describe('findPreviousGscReport', () => {
 		dir = mkdtempSync(path.join(tmpdir(), 'monitor-test-'));
 		writeFileSync(path.join(dir, 'gsc-2026-08-31.json'), '{not valid json');
 		expect(findPreviousGscReport(dir, '2026-09-07')).toBeNull();
+	});
+});
+
+describe('findPreviousLlmReport and shouldSendUnchanged', () => {
+	it('reads llm-*.json, not gsc-*.json', () => {
+		dir = mkdtempSync(path.join(tmpdir(), 'monitor-test-'));
+		writeFileSync(path.join(dir, 'gsc-2026-08-31.json'), JSON.stringify({ kind: 'gsc' }));
+		writeFileSync(path.join(dir, 'llm-2026-08-31.json'), JSON.stringify({ kind: 'llm' }));
+		expect(findPreviousLlmReport(dir, '2026-09-07')).toEqual({ kind: 'llm' });
+	});
+	it('mails an unchanged week only in the first 7 days of the month', () => {
+		expect(shouldSendUnchanged('2026-12-07')).toBe(true);
+		expect(shouldSendUnchanged('2026-12-14')).toBe(false);
 	});
 });

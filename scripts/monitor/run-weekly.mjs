@@ -19,19 +19,18 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { runGscReport, DEFAULT_DATA_DIR } from './gsc-report.mjs';
 import { runLlmAppearanceReport } from './llm-appearance-report.mjs';
-import { buildMarkdownReport } from './lib/report-format.mjs';
+import { buildMarkdownReport, buildSubject, isUnchanged } from './lib/report-format.mjs';
 
 const DATA_DIR = DEFAULT_DATA_DIR;
 const SEND_SCRIPT = path.join(process.env.HOME ?? '', '.claude', 'scripts', 'send-report-email.py');
 const DEFAULT_TO = 'me@martinrobert.me';
-const DEFAULT_SUBJECT = 'emittiv.com weekly: rank + LLM appearances';
 
-/** Find the most recent gsc-*.json strictly before `today` (YYYY-MM-DD), if any. */
-export function findPreviousGscReport(dataDir, today) {
+/** Find the most recent <prefix>-*.json strictly before `today` (YYYY-MM-DD), if any. */
+function findPreviousReport(dataDir, today, prefix) {
 	if (!existsSync(dataDir)) return null;
 	const files = readdirSync(dataDir)
-		.filter((f) => /^gsc-\d{4}-\d{2}-\d{2}\.json$/.test(f))
-		.filter((f) => f !== `gsc-${today}.json`)
+		.filter((f) => new RegExp(`^${prefix}-\\d{4}-\\d{2}-\\d{2}\\.json$`).test(f))
+		.filter((f) => f !== `${prefix}-${today}.json`)
 		.sort();
 	if (!files.length) return null;
 	const latest = files[files.length - 1];
@@ -42,24 +41,54 @@ export function findPreviousGscReport(dataDir, today) {
 	}
 }
 
+export function findPreviousGscReport(dataDir, today) {
+	return findPreviousReport(dataDir, today, 'gsc');
+}
+
+export function findPreviousLlmReport(dataDir, today) {
+	return findPreviousReport(dataDir, today, 'llm');
+}
+
+// An unchanged week is not mailed, except one one-line mail in the first 7 days of the month so silence is not
+// mistaken for a dead job.
+export function shouldSendUnchanged(today) {
+	return Number(today.slice(8, 10)) <= 7;
+}
+
 export async function runWeekly({ to = DEFAULT_TO, dryRun = false, test = false } = {}) {
 	mkdirSync(DATA_DIR, { recursive: true });
 	const today = new Date().toISOString().slice(0, 10);
 
 	const prevGsc = findPreviousGscReport(DATA_DIR, today);
+	const prevLlm = findPreviousLlmReport(DATA_DIR, today);
 
 	const [gsc, llm] = await Promise.all([runGscReport(), runLlmAppearanceReport()]);
 
 	writeFileSync(path.join(DATA_DIR, `gsc-${today}.json`), JSON.stringify(gsc, null, 2));
 	writeFileSync(path.join(DATA_DIR, `llm-${today}.json`), JSON.stringify(llm, null, 2));
 
-	const markdown = buildMarkdownReport({ gsc, prevGsc, llm });
+	// The full report (every tracked term, every answer) is the attachment; the mail body is the compact version.
 	const reportPath = path.join(DATA_DIR, `report-${today}.md`);
-	writeFileSync(reportPath, markdown);
+	writeFileSync(reportPath, buildMarkdownReport({ gsc, prevGsc, llm }));
+	const unchanged = isUnchanged({ gsc, prevGsc, llm, prevLlm });
+	const mailPath = path.join(DATA_DIR, `report-${today}-mail.md`);
+	writeFileSync(
+		mailPath,
+		unchanged
+			? '**No change since last week:** same Search Console numbers and the same AI mention count. The full report is attached.\n'
+			: buildMarkdownReport({ gsc, prevGsc, llm }, { compact: true })
+	);
+	const subject = unchanged ? 'Website weekly: no change' : buildSubject({ gsc, llm });
 
 	let emailResult = { sent: false, reason: 'dry-run' };
 	if (!dryRun) {
-		if (!existsSync(SEND_SCRIPT)) {
+		if (unchanged && !shouldSendUnchanged(today)) {
+			emailResult = {
+				sent: false,
+				skipped: true,
+				reason: 'unchanged week, not mailed (monthly one-liner only)'
+			};
+		} else if (!existsSync(SEND_SCRIPT)) {
 			emailResult = { sent: false, reason: `send-report-email.py not found at ${SEND_SCRIPT}` };
 		} else {
 			try {
@@ -70,8 +99,10 @@ export async function runWeekly({ to = DEFAULT_TO, dryRun = false, test = false 
 						'--to',
 						to,
 						'--subject',
-						(test ? '[TEST] ' : '') + DEFAULT_SUBJECT,
+						(test ? '[TEST] ' : '') + subject,
 						'--md',
+						mailPath,
+						'--attach',
 						reportPath
 					],
 					{ encoding: 'utf8', timeout: 30_000 }
@@ -86,7 +117,7 @@ export async function runWeekly({ to = DEFAULT_TO, dryRun = false, test = false 
 		}
 	}
 
-	return { gsc, llm, reportPath, emailResult };
+	return { gsc, llm, reportPath, mailPath, subject, emailResult };
 }
 
 function parseArgs(argv) {
@@ -106,7 +137,8 @@ if (isMain) {
 					? `Email sent: ${result.emailResult.output}`
 					: `Email NOT sent: ${result.emailResult.reason}`
 			);
-			if (!result.emailResult.sent && !opts.dryRun) process.exitCode = 1;
+			if (!result.emailResult.sent && !result.emailResult.skipped && !opts.dryRun)
+				process.exitCode = 1;
 		})
 		.catch((err) => {
 			console.error('run-weekly.mjs failed:', err);
