@@ -126,4 +126,27 @@ describe('EmailForm', () => {
 		expect(await screen.findByText(/sending/i)).toBeInTheDocument();
 		expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
 	});
+
+	test('an edit made while the send is in flight survives a successful send', async () => {
+		let resolveSend!: (v: unknown) => void;
+		sendForm.mockReturnValueOnce(new Promise((r) => (resolveSend = r)));
+		const user = userEvent.setup();
+		const { container } = render(EmailForm);
+
+		await fillAndSubmit(container, user);
+		expect(await screen.findByText(/sending/i)).toBeInTheDocument();
+
+		// visitor corrects their email while the request is pending
+		const email = fieldByName(container, 'from_email');
+		await user.clear(email);
+		await user.type(email, 'jane.fixed@example.com');
+
+		resolveSend({ status: 200, text: 'OK' });
+		expect(await screen.findByText(/email sent/i)).toBeInTheDocument();
+
+		// the edited field is kept; the untouched fields are cleared as before
+		expect(fieldByName(container, 'from_email')).toHaveValue('jane.fixed@example.com');
+		expect(fieldByName(container, 'from_name')).toHaveValue('');
+		expect(fieldByName(container, 'message')).toHaveValue('');
+	});
 });

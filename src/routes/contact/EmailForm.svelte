@@ -10,9 +10,11 @@
 	function sendEmail() {
 		let message = document.getElementById('contactForm') as HTMLFormElement;
 		send = 'sending';
+		// sendForm reads the DOM synchronously, so this is exactly what is being sent.
+		const sent = { ...formData };
 		emailjs.sendForm('service_d35xsjl', 'template_xr3oinc', message, 'EqsaqQIEqZ4PMOHcM').then(
 			() => {
-				resetForm();
+				resetForm(sent);
 				send = 'success';
 			},
 			(error) => {
@@ -41,11 +43,12 @@
 		message: ''
 	});
 
-	function resetForm() {
-		formData.from_name = '';
-		formData.from_email = '';
-		formData.from_phone = '';
-		formData.message = '';
+	// Clear only the fields still holding what was sent. A field the visitor edited
+	// while the request was in flight keeps their edit, so a correction is not lost.
+	function resetForm(sent: typeof formData) {
+		for (const key of Object.keys(sent) as (keyof typeof formData)[]) {
+			if (formData[key] === sent[key]) formData[key] = '';
+		}
 	}
 </script>
 
