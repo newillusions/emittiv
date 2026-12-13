@@ -8,6 +8,9 @@
 // is unset the provider is still skipped and reported as "skipped (not
 // configured)", never an error.
 
+import { brandPattern, termsInText } from './variants.mjs';
+import { BRAND_ALIASES } from './target-terms.mjs';
+
 const REQUEST_TIMEOUT_MS = 25_000;
 
 export class MissingCredentialError extends Error {
@@ -32,26 +35,65 @@ async function readErrorBody(res) {
 	}
 }
 
+// An ask function returns either a plain string (status "ok") or { text, status } where status is
+// ok | partial (cut off, text kept) | refused | blocked | empty. Anything but ok/partial carries no
+// usable answer and is never scored as "not mentioned".
+export const USABLE_STATUSES = ['ok', 'partial'];
+
+export function normalizeAnswer(ret) {
+	if (typeof ret === 'string') return { text: ret, status: ret.trim() ? 'ok' : 'empty' };
+	const text = ret?.text ?? '';
+	const status = ret?.status ?? (text.trim() ? 'ok' : 'empty');
+	return { text, status: USABLE_STATUSES.includes(status) && !text.trim() ? 'empty' : status };
+}
+
+// Web-grounded OpenAI call: Responses API with the web_search_preview tool
+// (developers.openai.com/api/reference/resources/responses/methods/create).
+// Answer text is the concatenation of output_text parts of the "message" output items. A "refusal"
+// content part means refused; status "incomplete" keeps the partial text (max_output_tokens ->
+// partial, content_filter -> blocked).
 export async function askOpenAI(question) {
 	const key = process.env.OPENAI_API_KEY;
 	if (!key) {
 		throw new MissingCredentialError('OPENAI_API_KEY', 'OPENAI_API_KEY not set');
 	}
 	const res = await fetch(
-		'https://api.openai.com/v1/chat/completions',
+		'https://api.openai.com/v1/responses',
 		withTimeout({
 			method: 'POST',
 			headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
 			body: JSON.stringify({
 				model: 'gpt-4o-mini',
-				messages: [{ role: 'user', content: question }],
-				max_tokens: 400
+				tools: [{ type: 'web_search_preview' }],
+				input: question,
+				max_output_tokens: 800
 			})
 		})
 	);
 	if (!res.ok) throw new Error(`OpenAI HTTP ${res.status}: ${await readErrorBody(res)}`);
 	const data = await res.json();
-	return data.choices?.[0]?.message?.content ?? '';
+	const parts = (data.output ?? [])
+		.filter((item) => item?.type === 'message')
+		.flatMap((item) => item.content ?? []);
+	const text = parts
+		.filter((part) => part?.type !== 'refusal')
+		.map((part) => part?.text ?? '')
+		.join('');
+	const refusal = parts
+		.filter((part) => part?.type === 'refusal')
+		.map((part) => part.refusal ?? '')
+		.join('');
+	if (data.status === 'incomplete') {
+		const reason = data.incomplete_details?.reason;
+		if (reason === 'content_filter') return { text, status: 'blocked' };
+		if (text.trim()) return { text, status: 'partial' };
+		throw new Error(`OpenAI response incomplete (${reason ?? 'unknown'}) with no text`);
+	}
+	if (data.status && data.status !== 'completed') {
+		throw new Error(`OpenAI response status ${data.status}`);
+	}
+	if (refusal && !text.trim()) return { text: refusal, status: 'refused' };
+	return { text, status: text.trim() ? 'ok' : 'empty' };
 }
 
 export async function askAnthropic(question) {
@@ -80,6 +122,9 @@ export async function askAnthropic(question) {
 	return (data.content ?? []).map((block) => block.text ?? '').join('');
 }
 
+// finishReason values that mean the candidate was withheld by a safety/content filter
+const GEMINI_BLOCKED_FINISH = ['SAFETY', 'BLOCKLIST', 'PROHIBITED_CONTENT', 'SPII', 'RECITATION'];
+
 export async function askGemini(question) {
 	const key = process.env.GEMINI_API_KEY;
 	if (!key) {
@@ -90,12 +135,21 @@ export async function askGemini(question) {
 		withTimeout({
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ contents: [{ parts: [{ text: question }] }] })
+			// google_search tool = grounding with Google Search (ai.google.dev/gemini-api/docs/google-search)
+			body: JSON.stringify({
+				contents: [{ parts: [{ text: question }] }],
+				tools: [{ google_search: {} }]
+			})
 		})
 	);
 	if (!res.ok) throw new Error(`Gemini HTTP ${res.status}: ${await readErrorBody(res)}`);
 	const data = await res.json();
-	return (data.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? '').join('');
+	if (data.promptFeedback?.blockReason) return { text: '', status: 'blocked' };
+	const cand = data.candidates?.[0];
+	const text = (cand?.content?.parts ?? []).map((p) => p.text ?? '').join('');
+	if (GEMINI_BLOCKED_FINISH.includes(cand?.finishReason)) return { text, status: 'blocked' };
+	if (cand?.finishReason === 'MAX_TOKENS' && text.trim()) return { text, status: 'partial' };
+	return { text, status: text.trim() ? 'ok' : 'empty' };
 }
 
 /**
@@ -156,17 +210,23 @@ export const PROVIDERS = [
  * sentence and at roughly what list position (when the response is a
  * numbered/bulleted recommendation list)?
  */
-export function detectMention(responseText, brandNames) {
+export function detectMention(responseText, brandNames, aliases = BRAND_ALIASES) {
 	if (!responseText) return { mentioned: false };
-	const lower = responseText.toLowerCase();
 	for (const name of brandNames) {
-		const idx = lower.indexOf(name.toLowerCase());
-		if (idx === -1) continue;
-		const sentence = extractSentence(responseText, idx);
-		const position = estimateListPosition(responseText, idx);
+		const variants = [name, ...(aliases[name] ?? [])];
+		const re = new RegExp(variants.map(brandPattern).join('|'), 'i');
+		const m = re.exec(responseText);
+		if (!m) continue;
+		const sentence = extractSentence(responseText, m.index);
+		const position = estimateListPosition(responseText, m.index);
 		return { mentioned: true, brand: name, sentence, position };
 	}
 	return { mentioned: false };
+}
+
+// Tracked target terms the answer names, allowing case/plural/hyphen/designer variants.
+export function detectTargetTerms(responseText, targetTerms) {
+	return termsInText(responseText ?? '', targetTerms);
 }
 
 function extractSentence(text, matchIndex) {

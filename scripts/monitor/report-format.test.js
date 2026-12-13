@@ -176,7 +176,7 @@ describe('compact mail body', () => {
 describe('buildSubject', () => {
 	it('states clicks and AI mentions', () => {
 		expect(buildSubject({ gsc: gscFixture(), llm: llmFixture() })).toBe(
-			'Website weekly: 15 clicks, 1 AI mention'
+			'Website weekly: 15 clicks, 1 AI mention of 2 answered'
 		);
 	});
 	it('names a missing half instead of printing undefined', () => {
@@ -201,6 +201,7 @@ describe('isUnchanged', () => {
 		expect(isUnchanged({ ...a, gsc: moved })).toBe(false);
 		const more = llmFixture();
 		more.providers.anthropic.mentioned_count = 2;
+		more.providers.anthropic.results[1].mentioned = true;
 		expect(isUnchanged({ ...a, llm: more })).toBe(false);
 	});
 	it('is never true without a previous report or with an error', () => {
@@ -215,5 +216,95 @@ describe('isUnchanged', () => {
 				prevLlm: llmFixture()
 			})
 		).toBe(false);
+	});
+});
+
+describe('cap skips and unanswered statuses in the weekly mail', () => {
+	const llm = {
+		providers: {
+			p: {
+				label: 'P',
+				mentioned_count: 1,
+				total_questions: 5,
+				results: [
+					{
+						id: 'q1',
+						question: 'Q1',
+						mentioned: true,
+						brand: 'emittiv',
+						sentence: 'S',
+						status: 'ok'
+					},
+					{ id: 'q2', question: 'Q2', status: 'refused', answer: 'no' },
+					{ id: 'q3', question: 'Q3', error: 'boom' },
+					{ id: 'q4', question: 'Q4', skipped: 'cap' },
+					{ id: 'q5', question: 'Q5', skipped: 'cap' }
+				]
+			}
+		},
+		skipped: []
+	};
+	it('counts cap skips, refusals and real errors separately', () => {
+		const md = buildMarkdownReport({
+			gsc: { error: { type: 'x', message: 'y' } },
+			prevGsc: null,
+			llm
+		});
+		expect(md).toContain('named in 1 of 1 answered');
+		expect(md).toContain('1 call(s) errored');
+		expect(md).toContain('1 refused/blocked/empty (not scored)');
+		expect(md).toContain('2 not asked (call cap)');
+		expect(md).toContain('refused (no answer, not scored)');
+		expect(md).not.toContain('| Q4 |');
+	});
+});
+
+describe('isUnchanged with rotating question rows', () => {
+	const pair = (id, mentioned, extra = {}) => ({
+		id,
+		question: id,
+		mentioned,
+		status: 'ok',
+		...extra
+	});
+	const llmOf = (results) => ({
+		providers: {
+			p: { label: 'P', mentioned_count: results.filter((r) => r.mentioned).length, results }
+		},
+		skipped: []
+	});
+	const ctx = { gsc: gscFixture(), prevGsc: gscFixture() };
+
+	it('same mention total on different pairs is a change', () => {
+		const prev = llmOf([pair('q1', true), pair('q2', false), pair('q3', false)]);
+		const cur = llmOf([pair('q1', false), pair('q2', true), pair('q3', false)]);
+		expect(isUnchanged({ ...ctx, llm: cur, prevLlm: prev })).toBe(false);
+	});
+	it('identical pairs are unchanged', () => {
+		const rows = () => [pair('q1', true), pair('q2', false)];
+		expect(isUnchanged({ ...ctx, llm: llmOf(rows()), prevLlm: llmOf(rows()) })).toBe(true);
+	});
+	it('a mention outside the overlap with last week is a change; no mention there is unchanged', () => {
+		const prev = llmOf([pair('q1', false), pair('q2', false), { id: 'q3', skipped: 'cap' }]);
+		const same = llmOf([pair('q1', false), pair('q2', false), { id: 'q3', skipped: 'cap' }]);
+		expect(isUnchanged({ ...ctx, llm: same, prevLlm: prev })).toBe(true);
+		const rotated = llmOf([pair('q1', false), { id: 'q2', skipped: 'cap' }, pair('q3', true)]);
+		expect(isUnchanged({ ...ctx, llm: rotated, prevLlm: prev })).toBe(false);
+	});
+	it('a rotation with no overlap is a change', () => {
+		const prev = llmOf([pair('q1', false), { id: 'q2', skipped: 'cap' }]);
+		const cur = llmOf([{ id: 'q1', skipped: 'cap' }, pair('q2', false)]);
+		expect(isUnchanged({ ...ctx, llm: cur, prevLlm: prev })).toBe(false);
+	});
+	it('subject counts only usable answers, not cap skips, errors or refusals', () => {
+		const llm = llmOf([
+			pair('q1', true),
+			{ id: 'q2', skipped: 'cap' },
+			{ id: 'q3', error: 'x' },
+			{ id: 'q4', status: 'refused' }
+		]);
+		expect(buildSubject({ gsc: gscFixture(), llm })).toBe(
+			'Website weekly: 15 clicks, 1 AI mention of 1 answered'
+		);
 	});
 });

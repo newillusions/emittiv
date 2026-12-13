@@ -16,12 +16,15 @@ import {
 	MissingCredentialError
 } from './lib/gsc-client.mjs';
 import { TARGET_QUERIES } from './lib/target-terms.mjs';
+import { sameTerm } from './lib/variants.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = path.resolve(__dirname, '..', '..');
 export const DEFAULT_DATA_DIR = path.join(REPO_ROOT, 'data', 'monitor');
 
-function sumTotals(rows) {
+// Totals come from the page-dimension rows: every impression is attributed to a page, whereas
+// query rows omit anonymised queries and so under-count.
+export function sumTotals(rows) {
 	return rows.reduce(
 		(acc, r) => {
 			acc.clicks += r.clicks ?? 0;
@@ -42,19 +45,34 @@ function mapRow(dimensionLabel) {
 	});
 }
 
-/** Match GSC query rows against our tracked target-term list (case-insensitive substring). */
+// Match GSC query rows against our tracked target-term list. Near-variants (case, plural,
+// hyphen/space, design/designer) count as the same term; several variant rows are combined.
 export function matchTargetTerms(queryRows, targetQueries = TARGET_QUERIES) {
-	const lowerRows = queryRows.map((r) => ({ raw: r, query: (r.keys?.[0] ?? '').toLowerCase() }));
 	return targetQueries.map((term) => {
-		const hit = lowerRows.find((r) => r.query === term.toLowerCase());
-		if (!hit) return { term, found: false, clicks: 0, impressions: 0, ctr: 0, position: null };
+		const hits = queryRows.filter((r) => sameTerm(r.keys?.[0] ?? '', term));
+		if (!hits.length)
+			return { term, found: false, clicks: 0, impressions: 0, ctr: 0, position: null };
+		if (hits.length === 1) {
+			const hit = hits[0];
+			return {
+				term,
+				found: true,
+				clicks: hit.clicks ?? 0,
+				impressions: hit.impressions ?? 0,
+				ctr: hit.ctr ?? 0,
+				position: hit.position ?? null
+			};
+		}
+		const clicks = hits.reduce((n, r) => n + (r.clicks ?? 0), 0);
+		const impressions = hits.reduce((n, r) => n + (r.impressions ?? 0), 0);
+		const weighted = hits.reduce((n, r) => n + (r.position ?? 0) * (r.impressions ?? 0), 0);
 		return {
 			term,
 			found: true,
-			clicks: hit.raw.clicks ?? 0,
-			impressions: hit.raw.impressions ?? 0,
-			ctr: hit.raw.ctr ?? 0,
-			position: hit.raw.position ?? null
+			clicks,
+			impressions,
+			ctr: impressions ? clicks / impressions : 0,
+			position: impressions ? weighted / impressions : (hits[0].position ?? null)
 		};
 	});
 }
@@ -70,7 +88,7 @@ async function fetchWindow(days) {
 	return {
 		startDate,
 		endDate,
-		totals: sumTotals(queryRows),
+		totals: sumTotals(pageRows),
 		by_query: queryRows.map(mapRow('query')),
 		by_page: pageRows.map(mapRow('page')),
 		target_terms: matchTargetTerms(queryRows)

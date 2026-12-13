@@ -56,3 +56,24 @@ describe('matchTargetTerms', () => {
 		expect(result.every((r) => !r.found)).toBe(true);
 	});
 });
+
+describe('matchTargetTerms near-variants and totals', () => {
+	it('matches plural, hyphen and designer variants and combines duplicate variant rows', () => {
+		const variantRows = [
+			{ keys: ['lighting designer dubai'], clicks: 1, impressions: 10, ctr: 0.1, position: 4 },
+			{ keys: ['Lighting-Designers Dubai'], clicks: 1, impressions: 30, ctr: 0.0333, position: 8 }
+		];
+		const [r] = matchTargetTerms(variantRows, ['lighting design dubai']);
+		expect(r).toMatchObject({ found: true, clicks: 2, impressions: 40, position: 7 });
+		expect(r.ctr).toBeCloseTo(0.05);
+	});
+
+	it('sums window totals from page rows, not query rows', async () => {
+		const { sumTotals } = await import('./gsc-report.mjs');
+		const pageRows = [
+			{ keys: ['/a'], clicks: 5, impressions: 100 },
+			{ keys: ['/b'], clicks: 2, impressions: 50 }
+		];
+		expect(sumTotals(pageRows)).toEqual({ clicks: 7, impressions: 150 });
+	});
+});

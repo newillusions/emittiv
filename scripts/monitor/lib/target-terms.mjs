@@ -115,3 +115,9 @@ export const BUYER_QUESTIONS = [
 // so it is worth tracking alongside emittiv even though it is not the active
 // practice name.
 export const BRAND_NAMES = ['emittiv', 'newillusions'];
+
+// Extra spellings of a brand surface (case, hyphen and space differences are
+// handled by the matcher; list only genuinely different spellings).
+export const BRAND_ALIASES = {
+	newillusions: ['new illusions']
+};

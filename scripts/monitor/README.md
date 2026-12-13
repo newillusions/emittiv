@@ -19,6 +19,8 @@ target terms, and does emittiv get named when an LLM answers a buyer-style quest
    (HTML body + the `.md` attached, per workspace convention - reports never go out as raw
    markdown).
 
+Each run makes at most 30 LLM calls in total (`MAX_LLM_CALLS`; failed calls count). The cap is spent in whole question rows (floor(30 / providers) questions x every provider), starting at a question that rotates by ISO week; unasked questions are recorded as `skipped: 'cap'` (not errors) and counted separately in the mail. Refused, blocked or empty answers carry `status` and are not scored as "not mentioned"; an OpenAI/Gemini answer cut off at the token limit keeps its text with `status: 'partial'`. OpenAI and Gemini answers are web-grounded (Responses API `web_search_preview`; Gemini `google_search` tool). `llm-<date>.json` stores the full answer text of every call (`answer`). GSC window totals are the sum of the page-dimension rows; target terms and brand names match near-variants (case, plural, hyphen/space, design/designer).
+
 Raw JSON snapshots land in `data/monitor/` (gitignored - not committed; this repo mirrors to
 a public GitHub remote and the raw data includes keyword strategy and LLM completion text).
 

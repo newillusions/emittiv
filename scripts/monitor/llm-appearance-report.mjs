@@ -5,51 +5,62 @@
 // and at roughly what list position. Skips a provider whose credential is
 // absent and records the gap rather than guessing a variable name.
 //
-// One short completion per question per provider, no retries beyond the
-// implicit single attempt - cost stays small (10 questions x up to 4
-// providers = 40 short completions/week).
+// One completion per question per provider, no retries; at most MAX_LLM_CALLS (30) calls per
+// run in total. The full answer text of every call is stored in the llm-<date>.json output.
 //
 // Usage: node scripts/monitor/llm-appearance-report.mjs [--out-dir DIR]
 
 import { writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PROVIDERS, detectMention, MissingCredentialError } from './lib/llm-providers.mjs';
-import { BUYER_QUESTIONS, BRAND_NAMES } from './lib/target-terms.mjs';
+import {
+	PROVIDERS,
+	detectMention,
+	detectTargetTerms,
+	normalizeAnswer,
+	USABLE_STATUSES,
+	MissingCredentialError
+} from './lib/llm-providers.mjs';
+import { BUYER_QUESTIONS, BRAND_NAMES, TARGET_QUERIES } from './lib/target-terms.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
 export const DEFAULT_DATA_DIR = path.join(REPO_ROOT, 'data', 'monitor');
 
-async function runProvider(provider) {
-	const perQuestion = [];
-	for (const q of BUYER_QUESTIONS) {
-		try {
-			const text = await provider.ask(q.question);
-			perQuestion.push({ id: q.id, question: q.question, ...detectMention(text, BRAND_NAMES) });
-		} catch (err) {
-			perQuestion.push({ id: q.id, question: q.question, error: err.message });
-		}
-	}
-	const mentioned = perQuestion.filter((r) => r.mentioned).length;
-	return {
-		provider: provider.id,
-		label: provider.label,
-		mentioned_count: mentioned,
-		total_questions: BUYER_QUESTIONS.length,
-		results: perQuestion
-	};
+// Hard ceiling on LLM calls in one weekly run (all providers together). Every attempt counts,
+// including failed ones. The panel is spent in whole question rows (floor(cap / providers)
+// questions x every provider) so each question is asked of all providers or of none, and the
+// first question rotates by ISO week so every question is covered over successive weeks.
+export const MAX_LLM_CALLS = 30;
+
+export function isoWeek(date) {
+	const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+	d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7));
+	const yearStart = Date.UTC(d.getUTCFullYear(), 0, 1);
+	return Math.ceil(((d - yearStart) / 86_400_000 + 1) / 7);
 }
 
-/** Run the full panel across every provider with a credential present. */
-export async function runLlmAppearanceReport() {
+// Ids of the questions asked this run: `rows` consecutive questions starting at the week's offset.
+export function selectQuestionRows(questions, rows, week) {
+	if (rows >= questions.length) return questions.map((q) => q.id);
+	const start = week % questions.length;
+	return Array.from({ length: rows }, (_, i) => questions[(start + i) % questions.length].id);
+}
+
+export async function runLlmAppearanceReport({
+	providers = PROVIDERS,
+	maxCalls = MAX_LLM_CALLS,
+	now = new Date()
+} = {}) {
 	const result = {
 		generated_at: new Date().toISOString(),
 		brands: BRAND_NAMES,
 		providers: {},
-		skipped: []
+		skipped: [],
+		call_cap: { limit: maxCalls, calls_made: 0, reached: false }
 	};
-	for (const provider of PROVIDERS) {
+	const active = [];
+	for (const provider of providers) {
 		if (!process.env[provider.credential]) {
 			result.skipped.push({
 				provider: provider.id,
@@ -58,18 +69,62 @@ export async function runLlmAppearanceReport() {
 			});
 			continue;
 		}
-		try {
-			result.providers[provider.id] = await runProvider(provider);
-		} catch (err) {
-			result.skipped.push({
-				provider: provider.id,
-				label: provider.label,
-				reason:
-					err instanceof MissingCredentialError
-						? err.message
-						: `provider call failed: ${err.message}`
-			});
+		result.providers[provider.id] = {
+			provider: provider.id,
+			label: provider.label,
+			mentioned_count: 0,
+			total_questions: BUYER_QUESTIONS.length,
+			results: []
+		};
+		active.push(provider);
+	}
+	const rows = active.length ? Math.floor(maxCalls / active.length) : 0;
+	const selected = new Set(selectQuestionRows(BUYER_QUESTIONS, rows, isoWeek(now)));
+	result.call_cap.rows_per_run = Math.min(rows, BUYER_QUESTIONS.length);
+	result.call_cap.week = isoWeek(now);
+	const dead = new Set();
+	for (const q of BUYER_QUESTIONS) {
+		for (const provider of active) {
+			if (dead.has(provider.id)) continue;
+			const entry = result.providers[provider.id];
+			const base = { id: q.id, question: q.question };
+			if (!selected.has(q.id) || result.call_cap.calls_made >= maxCalls) {
+				entry.results.push({ ...base, skipped: 'cap' });
+				continue;
+			}
+			result.call_cap.calls_made += 1;
+			try {
+				const { text, status } = normalizeAnswer(await provider.ask(q.question));
+				if (!USABLE_STATUSES.includes(status)) {
+					entry.results.push({ ...base, status, answer: text });
+					continue;
+				}
+				entry.results.push({
+					...base,
+					status,
+					...detectMention(text, BRAND_NAMES),
+					target_terms_mentioned: detectTargetTerms(text, TARGET_QUERIES),
+					answer: text
+				});
+			} catch (err) {
+				if (err instanceof MissingCredentialError) {
+					dead.add(provider.id);
+					result.skipped.push({
+						provider: provider.id,
+						label: provider.label,
+						reason: err.message
+					});
+					delete result.providers[provider.id];
+					continue;
+				}
+				entry.results.push({ ...base, error: err.message });
+			}
 		}
+	}
+	// reached = the call budget itself was spent; rows left unasked by the row split are only skipped:'cap'
+	result.call_cap.reached = result.call_cap.calls_made >= maxCalls;
+	for (const entry of Object.values(result.providers)) {
+		entry.mentioned_count = entry.results.filter((r) => r.mentioned).length;
 	}
 	return result;
 }

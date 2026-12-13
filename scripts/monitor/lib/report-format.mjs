@@ -69,6 +69,11 @@ function gscSection(gsc, prevGsc, compact = false) {
 	return { bullets, table };
 }
 
+// A result counts as an answer unless the provider refused, blocked it or returned nothing.
+function isUsable(r) {
+	return !r.status || r.status === 'ok' || r.status === 'partial';
+}
+
 function llmSection(llm, compact = false) {
 	if (!llm) {
 		return { bullets: ['**LLM appearance check did not run.**'], table: '_no data_' };
@@ -77,14 +82,19 @@ function llmSection(llm, compact = false) {
 	const providerIds = Object.keys(llm.providers);
 	if (providerIds.length) {
 		const totalMentions = providerIds.reduce((s, id) => s + llm.providers[id].mentioned_count, 0);
-		const answered = (id) => llm.providers[id].results.filter((r) => !r.error).length;
-		const totalAsked = providerIds.reduce((s, id) => s + answered(id), 0);
-		const totalErrors = providerIds.reduce(
-			(s, id) => s + llm.providers[id].total_questions - answered(id),
-			0
-		);
+		const results = (id) => llm.providers[id].results;
+		const count = (pred) => providerIds.reduce((n, id) => n + results(id).filter(pred).length, 0);
+		const totalAsked = count((r) => !r.error && !r.skipped && isUsable(r));
+		const totalErrors = count((r) => r.error);
+		const totalNoAnswer = count((r) => !r.error && !r.skipped && !isUsable(r));
+		const totalCapSkipped = count((r) => r.skipped === 'cap');
+		const notes = [
+			totalErrors ? `${totalErrors} call(s) errored (see table)` : '',
+			totalNoAnswer ? `${totalNoAnswer} refused/blocked/empty (not scored)` : '',
+			totalCapSkipped ? `${totalCapSkipped} not asked (call cap)` : ''
+		].filter(Boolean);
 		bullets.push(
-			`**LLM mentions:** emittiv/newillusions named in ${totalMentions} of ${totalAsked} answered provider-question pairs across ${providerIds.length} provider(s)${totalErrors ? `; ${totalErrors} call(s) errored (see table)` : ''}.`
+			`**LLM mentions:** emittiv/newillusions named in ${totalMentions} of ${totalAsked} answered provider-question pairs across ${providerIds.length} provider(s)${notes.length ? `; ${notes.join('; ')}` : ''}.`
 		);
 	}
 	if (llm.skipped.length) {
@@ -97,15 +107,19 @@ function llmSection(llm, compact = false) {
 	for (const id of providerIds) {
 		const p = llm.providers[id];
 		for (const r of p.results) {
-			if (compact && !r.error && !r.mentioned) {
+			if (r.skipped === 'cap') continue;
+			if (compact && !r.error && isUsable(r) && !r.mentioned) {
 				notNamed += 1;
 				continue;
 			}
+			const partial = r.status === 'partial' ? ' (partial answer)' : '';
 			const status = r.error
 				? `error: ${r.error}`
-				: r.mentioned
-					? `named (${r.brand}${r.position ? `, item #${r.position}` : ''})`
-					: 'not named';
+				: !isUsable(r)
+					? `${r.status} (no answer, not scored)`
+					: r.mentioned
+						? `named (${r.brand}${r.position ? `, item #${r.position}` : ''})${partial}`
+						: `not named${partial}`;
 			const snippet = r.mentioned ? r.sentence.slice(0, 140) : '';
 			rows.push(`| ${p.label} | ${r.question} | ${status} | ${snippet} |`);
 		}
@@ -154,12 +168,28 @@ _Generated ${new Date().toISOString()}. Target terms: claude/e-marketing/strateg
 `;
 }
 
-/** Total mentions across providers. */
+// Provider|question pairs that produced a usable answer this run, and which of them named the brand.
+// A pair with an error, a cap skip or a refused/blocked/empty answer is neither answered nor mentioned.
+function llmPairs(llm) {
+	const answered = new Set();
+	const mentioned = new Set();
+	for (const [pid, p] of Object.entries(llm?.providers ?? {})) {
+		for (const r of p.results ?? []) {
+			if (r.error || r.skipped || !isUsable(r)) continue;
+			const key = `${pid}|${r.id}`;
+			answered.add(key);
+			if (r.mentioned) mentioned.add(key);
+		}
+	}
+	return { answered, mentioned };
+}
+
+// Total mentions across providers.
 export function llmMentionTotal(llm) {
 	return Object.values(llm?.providers ?? {}).reduce((sum, p) => sum + (p.mentioned_count ?? 0), 0);
 }
 
-// Outcome-first subject: `Website weekly: <clicks> clicks, <n> AI mentions` (trailing 7 days).
+// Outcome-first subject: `Website weekly: <clicks> clicks, <n> AI mentions of <m> answered` (trailing 7 days).
 // Names the missing half when Search Console or the AI check produced nothing.
 export function buildSubject({ gsc, llm }) {
 	const clicks = gsc && !gsc.error ? gsc.windows?.['7d']?.totals?.clicks : null;
@@ -170,7 +200,7 @@ export function buildSubject({ gsc, llm }) {
 			: `${clicks} click${clicks === 1 ? '' : 's'}`,
 		mentions === null
 			? 'AI check did not run'
-			: `${mentions} AI mention${mentions === 1 ? '' : 's'}`
+			: `${mentions} AI mention${mentions === 1 ? '' : 's'} of ${llmPairs(llm).answered.size} answered`
 	];
 	return `Website weekly: ${parts.join(', ')}`;
 }
@@ -189,5 +219,18 @@ export function isUnchanged({ gsc, prevGsc, llm, prevLlm }) {
 	const pt = prevGsc.windows?.['7d']?.totals;
 	if (!t || !pt || t.clicks !== pt.clicks || t.impressions !== pt.impressions) return false;
 	if (JSON.stringify(termSignature(gsc)) !== JSON.stringify(termSignature(prevGsc))) return false;
-	return llmMentionTotal(llm) === llmMentionTotal(prevLlm);
+	return sameMentions(llm, prevLlm);
+}
+
+// The weekly question rows rotate, so a bare mention total can hide a change. Compare the set of mentioned
+// provider|question pairs over the pairs answered in both weeks; a mention outside that overlap, or no overlap at
+// all, cannot be matched against last week and counts as changed.
+function sameMentions(llm, prevLlm) {
+	const cur = llmPairs(llm);
+	const prev = llmPairs(prevLlm);
+	const overlap = [...cur.answered].filter((k) => prev.answered.has(k));
+	if (!overlap.length) return cur.answered.size === 0 && prev.answered.size === 0;
+	const inOverlap = new Set(overlap);
+	for (const k of [...cur.mentioned, ...prev.mentioned]) if (!inOverlap.has(k)) return false;
+	return overlap.every((k) => cur.mentioned.has(k) === prev.mentioned.has(k));
 }
