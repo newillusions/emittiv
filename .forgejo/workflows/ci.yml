@@ -41,6 +41,13 @@ jobs:
     needs: build
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    container:
+      image: node:22-slim
+      # Publish daemon socket for THIS job only, at a path distinct from the runner's global mount
+      # (a duplicate /var/run/docker.sock destination makes container create fail).
+      options: -v /var/run/docker.sock:/var/run/publish-docker.sock
+    env:
+      DOCKER_HOST: unix:///var/run/publish-docker.sock
     steps:
       - uses: actions/checkout@v4
 
