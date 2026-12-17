@@ -19,12 +19,27 @@
 }
 
 :root {
-	--black: #000;
-	--darker: #333;
-	--dark: #666;
-	--light: #999;
-	--lighter: #ccc;
-	--white: #fff;
+	// Warm neutral scale, N0 (near-white) to N11 (near-black)
+	--n-0: #fcfaf6;
+	--n-1: #f4efea;
+	--n-2: #e8e2da;
+	--n-3: #cfcac2;
+	--n-4: #afaaa3;
+	--n-5: #918b84;
+	--n-6: #736e67;
+	--n-7: #56524b;
+	--n-8: #3c3731;
+	--n-9: #26221c;
+	--n-10: #16130f;
+	--n-11: #090806;
+	--n-11-rgb: 9 8 6;
+
+	--black: var(--n-11);
+	--darker: var(--n-8);
+	--dark: var(--n-6);
+	--light: var(--n-4);
+	--lighter: var(--n-3);
+	--white: var(--n-0);
 	--splash: #f90;
 }
 
@@ -335,9 +350,9 @@ section.footer {
 	min-width: 30%;
 	margin: 1rem 0.5rem;
 	padding: 1rem;
-	background-color: #333;
+	background-color: var(--darker);
 	border-radius: 7px;
-	border: 2px solid #ccc;
+	border: 2px solid var(--lighter);
 	transition: all 0.3s;
 
 	p {
@@ -359,9 +374,9 @@ section.footer {
 	min-width: 30%;
 	margin: 1rem 0.5rem;
 	padding: 1rem;
-	background-color: #333;
+	background-color: var(--darker);
 	border-radius: 7px;
-	border: 2px solid #ccc;
+	border: 2px solid var(--lighter);
 	transition: all 0.3s;
 
 	h3 {
@@ -391,7 +406,7 @@ section.footer {
 	.socials {
 		margin-bottom: 0.5rem;
 		padding: 0rem;
-		color: #666;
+		color: var(--n-5);
 		align-self: flex-start;
 		align-content: left;
 	}
@@ -439,7 +454,7 @@ section.footer {
 .footer-head {
 	display: flex;
 	width: 100%;
-	border-bottom: 1px solid #666;
+	border-bottom: 1px solid var(--dark);
 	margin-bottom: 1rem;
 	margin-top: 1rem;
 	font-size: 0.9rem;

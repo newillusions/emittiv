@@ -122,7 +122,7 @@
 		position: fixed;
 		width: 100%;
 		height: 0%;
-		background-color: rgba(0, 0, 0, 0.9);
+		background-color: rgb(var(--n-11-rgb) / 0.9);
 		top: 0;
 		left: 0;
 		right: 0;

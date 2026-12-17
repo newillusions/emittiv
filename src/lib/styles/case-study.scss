@@ -39,8 +39,8 @@
 	background: linear-gradient(
 		to bottom,
 		transparent 30%,
-		rgba(0, 0, 0, 0.4) 60%,
-		rgba(0, 0, 0, 0.85) 100%
+		rgb(var(--n-11-rgb) / 0.4) 60%,
+		rgb(var(--n-11-rgb) / 0.85) 100%
 	);
 }
 

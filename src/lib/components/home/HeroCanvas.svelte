@@ -129,7 +129,7 @@
 
 				const gradient = ctx!.createRadialGradient(cx, cy, 0, cx, cy, r);
 				gradient.addColorStop(0, blob.color);
-				gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
+				gradient.addColorStop(1, 'rgba(9, 8, 6, 0)');
 
 				ctx!.fillStyle = gradient;
 				ctx!.beginPath();
