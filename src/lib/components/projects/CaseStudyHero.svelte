@@ -11,6 +11,8 @@
 		heroAlt?: string;
 		heroSizes?: number[];
 		heroHeight?: '100%' | '130%';
+		heroImgWidth?: number;
+		heroImgHeight?: number;
 	}
 
 	let {
@@ -21,7 +23,9 @@
 		heroPath,
 		heroAlt = '',
 		heroSizes = [400, 800],
-		heroHeight = '100%'
+		heroHeight = '100%',
+		heroImgWidth,
+		heroImgHeight
 	}: Props = $props();
 
 	let scrollY = $state(0);
@@ -74,6 +78,8 @@
 				alt={heroAlt}
 				style="transform: translateY({scrollY * 0.15}px)"
 				loading="eager"
+				width={heroImgWidth}
+				height={heroImgHeight}
 			/>
 		</picture>
 		<div class="hero-overlay">

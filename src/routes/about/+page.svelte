@@ -9,7 +9,7 @@
 	<title>About emittiv | Sensory Design Consultancy Dubai | Our Team</title>
 	<meta
 		name="description"
-		content="emittiv brings 25+ years of theatrical and entertainment expertise to sensory design for the built environment. Meet our Dubai-based team of lighting, audio and experience design specialists."
+		content="emittiv brings 25+ years of theatrical and entertainment expertise to sensory design for the built environment. Meet our Dubai-based team."
 	/>
 	<link rel="canonical" href="https://www.emittiv.com/about" />
 	<meta name="robots" content="index,follow" />

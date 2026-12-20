@@ -35,6 +35,20 @@
 		flex-wrap: wrap;
 	}
 
+	/* LCP: the tagline must not sit behind a multi-second fade delay (audit 2026-12-20) */
+	.hero-taglines .tagline.animate {
+		animation-duration: 0.8s;
+		animation-delay: 0s;
+	}
+
+	.hero-taglines .tagline.animate.five {
+		animation-delay: 0.4s;
+	}
+
+	.hero-taglines .toSplash.animate {
+		animation-delay: 1.2s;
+	}
+
 	.hero-content {
 		position: relative;
 		z-index: 1;

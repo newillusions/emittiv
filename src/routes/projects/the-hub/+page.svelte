@@ -9,7 +9,7 @@
 
 <CaseStudyHead
 	title="The Hub | Urban Multimedia Attraction | Show Lighting | emittiv"
-	description="Theatrical lighting and show control for an urban mixed-use multimedia attraction in the UAE. Permanent and temporary shows integrating lighting, fountains and architectural systems."
+	description="Theatrical lighting and show control for an urban mixed-use multimedia attraction in the UAE. Permanent and temporary shows with lighting and fountains."
 	slug="the-hub"
 	ogImage="/img/projects/city-walk/hero.jpg"
 	keywords="show lighting, multimedia, fountain lighting, theatrical, control systems, UAE"
@@ -36,6 +36,8 @@
 		headline="multimedia attraction. show lighting."
 		disciplines="lighting / control"
 		heroPath="/img/projects/city-walk/hero"
+		heroImgWidth={1280}
+		heroImgHeight={457}
 		heroAlt="Urban mixed-use attraction illuminated at night"
 		heroSizes={[400, 800, 1280]}
 	/>

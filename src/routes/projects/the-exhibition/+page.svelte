@@ -9,7 +9,7 @@
 
 <CaseStudyHead
 	title="The Exhibition | Public Realm Lighting | Destination Design | emittiv"
-	description="Public realm lighting coordination for a major international exhibition in the UAE. Peer review and harmonisation of site-wide lighting across a vast public realm of landscapes, plazas and public spaces."
+	description="Public realm lighting coordination for a major international exhibition in the UAE. Peer review and harmonisation of site-wide lighting across a vast site."
 	slug="the-exhibition"
 	ogImage="/img/projects/expo-2020/hero.jpg"
 	keywords="public realm, lighting design, exhibition, destination, UAE"
@@ -36,6 +36,8 @@
 		headline="public realm. vast destination."
 		disciplines="lighting / control"
 		heroPath="/img/projects/expo-2020/hero"
+		heroImgWidth={1920}
+		heroImgHeight={1080}
 		heroAlt="International exhibition public realm lighting at dusk"
 		heroSizes={[400, 800, 1920]}
 	/>

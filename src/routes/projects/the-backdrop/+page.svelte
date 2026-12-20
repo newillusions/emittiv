@@ -37,6 +37,8 @@
 		headline="immersive entertainment. 25+ worlds."
 		disciplines="lighting / control"
 		heroPath="/img/projects/the-backdrop/hero"
+		heroImgWidth={1920}
+		heroImgHeight={1280}
 		heroAlt="Immersive laundromat room with thousands of pixel-mapped LED dots covering walls and ceiling"
 		heroSizes={[400, 800, 1920]}
 	/>

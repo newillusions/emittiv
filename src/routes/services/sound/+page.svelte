@@ -6,7 +6,7 @@
 	<title>Architectural Sound Design Dubai | Audio Systems & Soundscapes | emittiv</title>
 	<meta
 		name="description"
-		content="Professional sound design for the built environment. Networked audio systems, ambient soundscapes and acoustic consulting for hospitality and commercial spaces in Dubai."
+		content="Sound design for the built environment. Networked audio, ambient soundscapes and acoustic consulting for hospitality and commercial spaces in Dubai."
 	/>
 	<link rel="canonical" href="https://www.emittiv.com/services/sound" />
 	<meta name="robots" content="index,follow" />

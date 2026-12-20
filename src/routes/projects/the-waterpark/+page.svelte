@@ -35,6 +35,8 @@
 		headline="themed attraction. lighting upgrade."
 		disciplines="lighting / control"
 		heroPath="/img/projects/wild-wadi/hero"
+		heroImgWidth={1920}
+		heroImgHeight={1124}
 		heroAlt="Colourful waterpark slides and play structures at Juha's Dhow"
 		heroSizes={[400, 1920]}
 		heroHeight="130%"

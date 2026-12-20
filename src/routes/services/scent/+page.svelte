@@ -6,7 +6,7 @@
 	<title>Scent Design Dubai | Ambient Scenting Systems | emittiv</title>
 	<meta
 		name="description"
-		content="Scent design for the built environment. Multi-zone ambient scenting systems that shift through the day, reinforcing atmosphere and experience in hospitality and commercial spaces."
+		content="Scent design for the built environment. Multi-zone ambient scenting that shifts through the day, reinforcing atmosphere in hospitality and commercial spaces."
 	/>
 	<link rel="canonical" href="https://www.emittiv.com/services/scent" />
 	<meta name="robots" content="index,follow" />

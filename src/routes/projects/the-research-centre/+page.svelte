@@ -9,7 +9,7 @@
 
 <CaseStudyHead
 	title="The Research Centre | Multipurpose Hall | emittiv"
-	description="Lighting and control systems for a landmark research centre multipurpose hall in the Middle East. Architecturally distinctive venue with motorised rigging and flexible control architecture."
+	description="Lighting and control systems for a landmark research centre multipurpose hall in the Middle East, with motorised rigging and flexible control architecture."
 	slug="the-research-centre"
 	ogImage="/img/projects/kapsarc/hero.jpg"
 	keywords="lighting, multipurpose hall, control systems, rigging, research centre, Middle East"
@@ -36,6 +36,8 @@
 		headline="multipurpose hall. architectural interior."
 		disciplines="project management / lighting / control"
 		heroPath="/img/projects/kapsarc/hero"
+		heroImgWidth={700}
+		heroImgHeight={525}
 		heroAlt="research centre multipurpose hall interior"
 		heroSizes={[400, 700]}
 	/>

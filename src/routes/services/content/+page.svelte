@@ -6,7 +6,7 @@
 	<title>Content Creation for Digital Environments | Video & Audio Content | emittiv</title>
 	<meta
 		name="description"
-		content="Ongoing content creation and curation for video walls, soundscapes and digital displays. Keeping sensory environments fresh and engaging in Dubai hospitality and retail."
+		content="Ongoing content creation and curation for video walls, soundscapes and digital displays. Keeping sensory environments fresh in Dubai hospitality and retail."
 	/>
 	<link rel="canonical" href="https://www.emittiv.com/services/content" />
 	<meta name="robots" content="index,follow" />

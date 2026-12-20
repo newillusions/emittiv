@@ -36,6 +36,8 @@
 		headline="attraction lighting. animal welfare."
 		disciplines="lighting / control"
 		heroPath="/img/projects/dubai-mall-penguinarium/hero"
+		heroImgWidth={830}
+		heroImgHeight={553}
 		heroAlt="Penguin habitat attraction with immersive lighting design"
 		heroSizes={[400, 800, 830]}
 	/>

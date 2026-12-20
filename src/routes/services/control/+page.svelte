@@ -6,7 +6,7 @@
 	<title>Show Control & Systems Integration Dubai | Sensory Environment Design | emittiv</title>
 	<meta
 		name="description"
-		content="Integrated control systems that orchestrate lighting, video, sound and scent as one. Scene-based design, intuitive interfaces and responsive environments for hospitality and commercial spaces."
+		content="Integrated control systems that orchestrate lighting, video, sound and scent as one. Scene-based design and intuitive interfaces for commercial spaces."
 	/>
 	<link rel="canonical" href="https://www.emittiv.com/services/control" />
 	<meta name="robots" content="index,follow" />

@@ -9,7 +9,7 @@
 
 <CaseStudyHead
 	title="The Theme Parks | Themed Entertainment Lighting | emittiv"
-	description="Themed entertainment lighting design for a large-scale destination theme park complex in the UAE. Attractions, rides and public areas across multiple parks."
+	description="Themed entertainment lighting design for a large destination theme park complex in the UAE. Attractions, rides and public areas across multiple parks."
 	slug="the-theme-parks"
 	ogImage="/img/projects/dubai-parks-and-resorts/hero.jpg"
 	keywords="themed entertainment, theme park, lighting designer, control, UAE"
@@ -36,6 +36,8 @@
 		headline="themed entertainment. multiple disciplines."
 		disciplines="lighting / control"
 		heroPath="/img/projects/dubai-parks-and-resorts/hero"
+		heroImgWidth={1280}
+		heroImgHeight={761}
 		heroAlt="themed entertainment park lighting at night"
 		heroSizes={[400, 800, 1280]}
 	/>

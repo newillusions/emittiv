@@ -6,7 +6,7 @@
 	<title>Video & Media Facade Design Dubai | LED Walls & Projection | emittiv</title>
 	<meta
 		name="description"
-		content="Video system design for architecture: media facades, LED video walls, projection mapping and digital signage. Creating dynamic visual environments for commercial spaces in Dubai."
+		content="Video system design for architecture: media facades, LED video walls, projection mapping and signage for commercial spaces in Dubai."
 	/>
 	<link rel="canonical" href="https://www.emittiv.com/services/video" />
 	<meta name="robots" content="index,follow" />

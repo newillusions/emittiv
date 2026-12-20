@@ -7,7 +7,7 @@
 	<title>Sensory Design Projects | Hospitality, Retail & Commercial | emittiv</title>
 	<meta
 		name="description"
-		content="Explore emittiv's portfolio of sensory design projects across hospitality, retail and commercial sectors. Lighting, video, sound and scent design case studies from Dubai and beyond."
+		content="emittiv's portfolio of sensory design projects across hospitality, retail and commercial sectors. Lighting, video, sound and scent case studies from Dubai."
 	/>
 	<link rel="canonical" href="https://www.emittiv.com/projects" />
 	<meta name="robots" content="index,follow" />

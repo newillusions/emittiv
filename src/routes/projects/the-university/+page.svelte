@@ -9,7 +9,7 @@
 
 <CaseStudyHead
 	title="The University | Performance Venue Renovation | emittiv"
-	description="Lighting and control design for a major university auditorium renovation in the Middle East. Full systems design for a 2,500-seat theatre and campus-wide facilities."
+	description="Lighting and control design for a major university auditorium renovation in the Middle East. Systems design for a 2,500-seat theatre and campus facilities."
 	slug="the-university"
 	ogImage="/img/projects/al-imam-university/hero.jpg"
 	keywords="auditorium, performance venue, lighting, control, university, Middle East"
@@ -36,6 +36,8 @@
 		headline="performance venue. full renovation."
 		disciplines="lighting / control"
 		heroPath="/img/projects/al-imam-university/hero"
+		heroImgWidth={1600}
+		heroImgHeight={866}
 		heroAlt="University auditorium interior after full lighting and AV renovation"
 		heroSizes={[400, 800, 1600]}
 	/>

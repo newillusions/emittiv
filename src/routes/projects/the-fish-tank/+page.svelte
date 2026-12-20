@@ -9,7 +9,7 @@
 
 <CaseStudyHead
 	title="The Fish Tank | Specialist Animal Lighting | emittiv"
-	description="Specialist lighting consultancy for a major indoor marine life theme park in Abu Dhabi. Equipment rationalisation, fixture approvals and advanced animal lighting systems."
+	description="Lighting consultancy for a major indoor marine life theme park in Abu Dhabi. Equipment rationalisation, fixture approvals and animal lighting systems."
 	slug="the-fish-tank"
 	keywords="marine theme park, animal lighting, specialist consultancy, lighting, Abu Dhabi"
 	jsonLdName="The Fish Tank - Specialist Animal Lighting"
@@ -35,6 +35,8 @@
 		headline="themed attraction. specialist lighting."
 		disciplines="lighting / control"
 		heroPath="/img/projects/seaworld-abu-dhabi/hero"
+		heroImgWidth={1920}
+		heroImgHeight={654}
 		heroAlt="Visitors silhouetted against the massive circular aquarium viewing portal"
 		heroSizes={[400, 1024]}
 		heroHeight="130%"

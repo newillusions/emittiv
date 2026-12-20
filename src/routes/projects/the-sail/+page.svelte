@@ -9,7 +9,7 @@
 
 <CaseStudyHead
 	title="The Sail | Iconic Hotel Facade Lighting | emittiv"
-	description="Facade lighting design for an iconic sail-shaped hotel in Dubai. LED replacement programme with extreme throw distances, colour-changing event lighting and full control system design."
+	description="Facade lighting design for an iconic sail-shaped hotel in Dubai. LED replacement with extreme throw distances, event colour-changing and control system design."
 	slug="the-sail"
 	ogImage="/img/projects/burj-al-arab/hero.jpg"
 	keywords="facade lighting, iconic building, hospitality, LED, Dubai"
@@ -35,6 +35,8 @@
 		headline="iconic building. facade lighting."
 		disciplines="lighting / control"
 		heroPath="/img/projects/burj-al-arab/hero"
+		heroImgWidth={703}
+		heroImgHeight={1107}
 		heroAlt="Iconic sail-shaped hotel facade illuminated at night"
 		heroSizes={[400, 703]}
 	/>

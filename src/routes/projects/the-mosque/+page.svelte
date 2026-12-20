@@ -9,7 +9,7 @@
 
 <CaseStudyHead
 	title="The Mosque | Iconic Building Lighting Renewal | emittiv"
-	description="Facade lighting renewal for a landmark house of worship in the UAE. Modernisation of over 1,000 fixtures and full control infrastructure while preserving the original design intent."
+	description="Facade lighting renewal for a landmark house of worship in the UAE. Over 1,000 fixtures and full control infrastructure, preserving the original design intent."
 	slug="the-mosque"
 	ogImage="/img/projects/sheikh-zayed-grand-mosque/hero.jpg"
 	keywords="facade lighting, mosque, iconic building, LED, control systems, UAE"
@@ -35,6 +35,8 @@
 		headline="iconic building. facade renewal."
 		disciplines="lighting / control"
 		heroPath="/img/projects/sheikh-zayed-grand-mosque/hero"
+		heroImgWidth={1600}
+		heroImgHeight={1200}
 		heroAlt="Landmark mosque facade illuminated at night"
 		heroSizes={[400, 800, 1600]}
 	/>

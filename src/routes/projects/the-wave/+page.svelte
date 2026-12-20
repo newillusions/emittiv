@@ -36,6 +36,8 @@
 		headline="iconic building. dynamic facade."
 		disciplines="lighting / control"
 		heroPath="/img/projects/jumeirah-beach-hotel/hero"
+		heroImgWidth={1600}
+		heroImgHeight={1066}
 		heroAlt="iconic beachfront hotel dynamic facade lighting"
 		heroSizes={[400, 800, 1600]}
 	/>

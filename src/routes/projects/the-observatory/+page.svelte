@@ -8,7 +8,7 @@
 
 <CaseStudyHead
 	title="The Observatory | Projection Feasibility Study | emittiv"
-	description="Projection feasibility study for a remote mountaintop visitor centre. Six weeks of research delivered an honest, well-evidenced answer that saved the client from a costly mistake."
+	description="Projection feasibility study for a remote mountaintop visitor centre. Six weeks of research gave an honest, evidenced answer that avoided a costly mistake."
 	slug="the-observatory"
 	keywords="projection feasibility, visitor centre, video, content, consultancy"
 	jsonLdName="The Observatory - Projection Feasibility Study"
