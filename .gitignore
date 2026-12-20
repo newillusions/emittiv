@@ -22,3 +22,15 @@ node_modules
 # text (may include business-sensitive keyword strategy). Never commit to this
 # repo (publicly mirrored on GitHub) - see scripts/monitor/README.md.
 /data/monitor/
+
+# Internal working files: not part of the public site (repo is public on GitHub).
+# Kept on disk locally; untracked 2026-12-20.
+/CLAUDE.md
+/AGENTS.md
+/HANDOVER*.md
+/.claude/
+/content/
+/.worktrees/
+/external reviews/
+.idea/
+.vscode/
